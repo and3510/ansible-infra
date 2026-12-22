@@ -1,0 +1,42 @@
+# Laboratorio em VMs (alternativa ao lab em conteiner). O Vagrant so cria as
+# maquinas: quem provisiona e o Ansible, rodando da maquina de controle por SSH
+# com o inventario inventories/vagrant (make vm-up && make vm-test).
+#
+# Provider: libvirt (KVM).
+#
+# A box e adicionada pelo "make vm-box" (amd64, baixada com curl): o Vagrant
+# do Fedora (2.3.x) nao escolhe arquitetura e pegaria a variante arm64 da
+# cloud-image/ubuntu-24.04, que nao da boot em x86_64.
+BOX = "cloud-image/ubuntu-24.04-amd64"
+
+# nome => [IP na rede privada, vCPUs, memoria em MB]
+# Os IPs precisam bater com inventories/vagrant/hosts.yml.
+MACHINES = {
+  "web01"        => ["192.168.60.10", 1, 1024],
+  "k3s-server01" => ["192.168.60.11", 2, 2048],
+  "k3s-agent01"  => ["192.168.60.21", 1, 1024],
+}.freeze
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX
+  # Nada a sincronizar: o codigo fica no host, o Ansible envia o necessario.
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  # libvirt do sistema: na sessao de usuario (padrao do vagrant-libvirt no
+  # Fedora) nao da para criar a rede privada com IP fixo.
+  config.vm.provider :libvirt do |lv|
+    lv.uri = "qemu:///system"
+  end
+
+  MACHINES.each do |name, (ip, cpus, memory)|
+    config.vm.define name do |node|
+      node.vm.hostname = name
+      node.vm.network :private_network, ip: ip
+
+      node.vm.provider :libvirt do |lv|
+        lv.cpus = cpus
+        lv.memory = memory
+      end
+    end
+  end
+end

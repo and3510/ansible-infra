@@ -101,6 +101,21 @@ Com só um lab ligado, limite os playbooks aos hosts dele: `ansible-playbook pla
 > Os contêineres compartilham o kernel do host, e o k3s consome instâncias inotify. Se o `make lab-up` reclamar do limite, aumente uma vez:
 > `echo fs.inotify.max_user_instances=512 | sudo tee /etc/sysctl.d/99-ansible-lab.conf && sudo sysctl --system`
 
+### Laboratório em VMs (Vagrant)
+
+Para testar em máquinas virtuais de verdade (kernel próprio, reboot, SSH), há um [Vagrantfile](lab/Vagrantfile) com o mínimo: 3 VMs Ubuntu 24.04 (`web01`, `k3s-server01`, `k3s-agent01`, ~4 GB de RAM no total) com IP fixo em uma rede privada. O Vagrant só cria as máquinas, e o Ansible provisiona da sua máquina por SSH usando o inventário [inventories/vagrant](inventories/vagrant).
+
+Pré-requisitos (Fedora): `sudo dnf install vagrant vagrant-libvirt` e o libvirt ativo (`sudo systemctl enable --now libvirtd`, com o usuário no grupo `libvirt`).
+
+```bash
+make vm-up         # cria as VMs e testa o SSH com um ping do Ansible
+make vm-test       # site.yml + idempotência + healthcheck nas VMs
+make vm-ssh HOST=k3s-server01
+make vm-down       # destrói as VMs
+```
+
+> Com Docker instalado na mesma máquina, as VMs ficam sem internet (o `apt update` falha): o Docker põe a política `DROP` na chain `FORWARD`, o que bloqueia o NAT do libvirt. No Docker >= 28 desligue isso com `{"ip-forward-no-drop": true}` em `/etc/docker/daemon.json` e `sudo systemctl restart docker`.
+
 ### Servidores reais
 
 As roles são as mesmas, só muda o inventário. Crie um em `inventories/<ambiente>/` com os mesmos grupos, apontando para hosts acessíveis por SSH com sudo:

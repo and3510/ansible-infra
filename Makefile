@@ -4,8 +4,13 @@ AGENTS    ?= 1
 HOST      ?= k3s-server01
 KUBECONFIG_LAB := artifacts/kubeconfig-k3s-server01.yaml
 COMPOSE   := docker compose -f lab/compose.yml
+VAGRANT   := VAGRANT_CWD=lab vagrant
+VM_INV    := inventories/vagrant
+VM_BOX    := cloud-image/ubuntu-24.04-amd64
+VM_BOX_URL := https://vagrantcloud.com/cloud-image/boxes/ubuntu-24.04/versions/20260926.0.0/providers/libvirt/amd64/vagrant.box
+VM_BOX_FILE := lab/.vagrant/ubuntu-24.04-amd64.box
 
-.PHONY: help preflight lab-up lab-build lab-stop lab-status lab-down shell kubectl provision idempotence healthcheck update test lint
+.PHONY: help preflight lab-up lab-build lab-stop lab-status lab-down shell kubectl provision idempotence healthcheck update test lint vm-box vm-up vm-halt vm-down vm-ssh vm-test
 
 help: ## Lista os comandos disponiveis
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -67,3 +72,30 @@ test: provision idempotence healthcheck ## Teste completo: provisiona, idempoten
 lint: ## yamllint + ansible-lint
 	yamllint .
 	ansible-lint
+
+# --- Lab em VMs (Vagrant + libvirt) -----------------------------------------
+# O Vagrant 2.3.x do Fedora nao escolhe arquitetura (pegaria a box arm64) e le
+# o redirect do Vagrant Cloud como metadados; por isso a box vem pelo curl.
+vm-box: ## Baixa a box Ubuntu 24.04 amd64 (so na primeira vez)
+	@vagrant box list | grep -q '^$(VM_BOX) ' || { \
+		mkdir -p lab/.vagrant && \
+		curl -fL -o $(VM_BOX_FILE) '$(VM_BOX_URL)' && \
+		vagrant box add --name $(VM_BOX) --provider libvirt $(VM_BOX_FILE) && \
+		rm -f $(VM_BOX_FILE); }
+
+vm-up: vm-box ## Sobe as VMs do lab (web01, k3s-server01, k3s-agent01)
+	$(VAGRANT) up --provider=libvirt
+	ansible -i $(VM_INV) all -m ping
+
+vm-halt: ## Desliga as VMs mantendo o disco
+	$(VAGRANT) halt
+
+vm-down: ## Destroi as VMs
+	$(VAGRANT) destroy -f
+	rm -rf artifacts/
+
+vm-ssh: ## Entra em uma VM (make vm-ssh HOST=web01)
+	$(VAGRANT) ssh $(HOST)
+
+vm-test: ## Teste completo nas VMs: provisiona, idempotencia e healthcheck
+	$(MAKE) test INVENTORY=$(VM_INV)
