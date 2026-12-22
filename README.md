@@ -151,7 +151,7 @@ ansible-playbook -i inventories/homelab playbooks/site.yml
 ## Decisões de projeto
 
 - **Idempotência**: rodar duas vezes não muda nada. Comandos usam `creates`/`changed_when` e as configs são aplicadas via template com handlers.
-- **Versões fixas**: o k3s é instalado com `k3s_version` explícito, então o cluster é reproduzível. Trocar a versão no inventário e rodar `playbooks/k3s.yml` reinstala o k3s na nova versão (em produção, faça um node por vez e o server primeiro).
+- **Versões fixas**: o k3s é instalado com `k3s_version` explícito (default em [roles/k3s/defaults](roles/k3s/defaults/main.yml), sobrescrevível por inventário), então o cluster é reproduzível. Trocar a versão e rodar `playbooks/k3s.yml` reinstala o k3s na nova versão (em produção, faça um node por vez e o server primeiro).
 - **Sem segredos no repositório**: o token do k3s é lido do server em tempo de execução (`no_log`). Se preferir um token fixo, defina `k3s_token` com `ansible-vault`.
 - **Falha segura**: `validate:` em sudoers e sshd, e `nginx -t` antes de recarregar. Uma configuração inválida falha o playbook em vez de derrubar o serviço.
 - **Configuração por ambiente**: nada específico de ambiente fica no `ansible.cfg` nem nas roles. Usuário, chave e IPs ficam no inventário.

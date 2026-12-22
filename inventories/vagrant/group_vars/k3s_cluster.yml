@@ -1,6 +1,4 @@
 ---
-k3s_version: v1.36.7+k3s1
-
 # A VM tem duas interfaces: a de gerencia do Vagrant (rota padrao) e a rede
 # privada. O cluster deve usar a privada, a mesma por onde o Ansible conecta.
 k3s_node_ip: "{{ ansible_host }}"
