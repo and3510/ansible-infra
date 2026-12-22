@@ -1,5 +1,4 @@
 # Ansible
-*.retry
 collections/
 artifacts/
 
